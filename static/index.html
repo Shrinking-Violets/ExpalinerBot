@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DSA Explainer Bot</title>
+</head>
+<body>
+    <h1>DSA Explainer Bot</h1>
+   
+    <p>Paste the problem below</p>
+    <textarea id="problem" rows="8" cols="70"></textarea>
+    <br><br>
+   
+    <p>Write your solution below</p>
+    <textarea id="solution" rows="8" cols="70"></textarea>
+    <br><br>
+   
+    <button onclick="explainSolution()">Explain my solution</button>
+   
+    <h2>Explanation:</h2>
+    <div id="explanation">Your explanation will appear here.</div>
+</body>
+<script>
+    async function explainSolution() {
+        const problem = document.getElementById('problem').value;
+        const solution = document.getElementById('solution').value;
+
+        const data = {
+            problem_description: problem,
+            python_solutions: solution
+        };
+        try {
+            const response = await fetch("/explain", {
+                method: "POST",
+                headers:{
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+            document.getElementById('explanation').innerHTML = `
+                Time Complexity: ${result.time_complexity} <br>
+                Space Complexity: ${result.space_complexity} <br>
+                ${result.explanation}
+            `;
+
+
+        } catch (error) {
+            document.getElementById('explanation').innerText = "Error: " + error.message;
+            console.error("Error:", error);
+        }
+    }
+</script>
+</html>

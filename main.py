@@ -1,14 +1,18 @@
 import os
+import re
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from openai import OpenAI
 from dotenv import load_dotenv
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 
 load_dotenv()
 
 
 app = FastAPI(title="Exlainer Bot API")
+app.mount("/static", StaticFiles(directory="static"), name="static")
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 class ProblemSubmissions(BaseModel):
@@ -19,13 +23,36 @@ SYSTEM_PROMPT = """
 You are a strict Data Structures and Algorithms (DSA) tutor. 
 The user will provide a LeetCode problem description and their Python solution.
 Your ONLY job is to explain the Big-O time complexity and space complexity of their provided solution in plain, easy-to-understand English.
-DO NOT provide alternative code solutions. DO NOT solve the problem for them. 
+Return your answer in exactly this format:
+
+Time Complexity: O(...)
+
+Space Complexity: O(...)
+
+Explanation:
+Explain in simple English why the solution has these complexities.
+
+Do not provide another solution.
+Do not rewrite the code.
 Only analyze the complexity of the code they wrote.
 """
+def extract_complexity(text):
+    time_match = re.search(
+        r"Time Complexity:\s*O\((.*?)\)", text, re.IGNORECASE
+    )
+    
+    space_match = re.search(
+        r"Space Complexity:\s*O\((.*?)\)", text, re.IGNORECASE
+    )
+    return {
+        "time": time_match.group(1) if time_match else None,
+        "space": space_match.group(1) if space_match else None
+    }
 
-@app.get("/")
-def read_root():
-    return{"status": "API is running!"}
+@app.get("/", response_class=HTMLResponse)
+def home():
+    with open("static/index.html","r", encoding="utf-8") as file:
+        return file.read()
 
 @app.post("/explain")
 def explain_problem(submission: ProblemSubmissions):
@@ -41,10 +68,13 @@ def explain_problem(submission: ProblemSubmissions):
             max_tokens=500
         )
         big_o_explanation = response.choices[0].message.content.strip()
-
+        complexity = extract_complexity(big_o_explanation)
+        
         return{
             "status": "success",
-            "big_o_explanation": big_o_explanation
+            "time_complexity": complexity["time"],
+            "space_complexity": complexity["space"],
+            "explanation": big_o_explanation
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
